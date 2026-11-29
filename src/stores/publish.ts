@@ -37,6 +37,14 @@ export const usePublishStore = defineStore('publish', () => {
     items.value.filter(item => item.scheduledAt !== null).length,
   );
 
+  const failedCount = computed(() =>
+    items.value.filter(item =>
+      [item.youtube, item.tiktok, item.instagram].some(
+        p => p.enabled && p.status === 'failed',
+      ),
+    ).length,
+  );
+
   function setItems(next: PublishItem[]) {
     items.value = next;
   }
@@ -121,6 +129,25 @@ export const usePublishStore = defineStore('publish', () => {
     }
   }
 
+  async function retryFailed(id: string) {
+    busyItemIds.value = new Set([...busyItemIds.value, id]);
+    try {
+      await invoke('publish_retry_failed', { id });
+    } finally {
+      const next = new Set(busyItemIds.value);
+      next.delete(id);
+      busyItemIds.value = next;
+    }
+  }
+
+  async function resetFailedAll() {
+    return await invoke<number>('publish_reset_failed_all');
+  }
+
+  async function exportPublishPack(id: string) {
+    return await invoke<string>('publish_export_pack', { id });
+  }
+
   return {
     items,
     authStatus,
@@ -130,6 +157,7 @@ export const usePublishStore = defineStore('publish', () => {
     pendingCount,
     postedCount,
     scheduledCount,
+    failedCount,
     setItems,
     refresh,
     refreshAuthStatus,
@@ -141,5 +169,8 @@ export const usePublishStore = defineStore('publish', () => {
     publishNow,
     regenerateMetadata,
     connectPlatform,
+    retryFailed,
+    resetFailedAll,
+    exportPublishPack,
   };
 });

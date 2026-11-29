@@ -136,7 +136,7 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap gap-3 text-xs pt-1" aria-live="polite">
+          <div class="flex flex-wrap items-center gap-2 text-xs pt-1" aria-live="polite">
             <span class="badge badge-neutral">
               {{ t('studio.stats.total', { n: publishStore.items.length }) }}
             </span>
@@ -146,11 +146,85 @@
             <span class="badge badge-success badge-soft">
               {{ t('studio.stats.posted', { n: publishStore.postedCount }) }}
             </span>
+            <span v-if="publishStore.failedCount > 0" class="badge badge-error badge-soft">
+              {{ t('studio.stats.failed', { n: publishStore.failedCount }) }}
+            </span>
           </div>
         </div>
       </section>
 
-      <!-- Empty State -->
+      <!-- Queue Search, Status Filter Pills & Sort Toolbar -->
+      <search
+        v-if="publishStore.items.length > 0"
+        class="bg-base-200 border border-base-300 rounded-box p-3 flex flex-wrap items-center gap-3"
+      >
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            v-for="filter in statusFilterDefs"
+            :key="filter.id"
+            type="button"
+            class="btn btn-xs"
+            :class="activeFilter === filter.id ? 'btn-primary' : 'btn-ghost'"
+            :aria-pressed="activeFilter === filter.id"
+            @click="activeFilter = filter.id"
+          >
+            {{ t(filter.labelKey) }}
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 ms-auto grow sm:grow-0">
+          <div class="relative grow sm:w-64">
+            <label for="studio-search-input" class="sr-only">
+              {{ t('studio.filters.searchLabel') }}
+            </label>
+            <input
+              id="studio-search-input"
+              v-model="searchQuery"
+              name="studio-search"
+              type="search"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              :placeholder="t('studio.filters.searchPlaceholder')"
+              class="input input-sm input-bordered w-full"
+            />
+          </div>
+
+          <div>
+            <label for="studio-sort-select" class="sr-only">
+              {{ t('studio.filters.sortLabel') }}
+            </label>
+            <select
+              id="studio-sort-select"
+              v-model="sortBy"
+              name="studio-sort"
+              class="select select-sm select-bordered"
+            >
+              <option value="newest">
+                {{ t('studio.sort.newest') }}
+              </option>
+              <option value="viral">
+                {{ t('studio.sort.viral') }}
+              </option>
+              <option value="scheduled">
+                {{ t('studio.sort.scheduled') }}
+              </option>
+            </select>
+          </div>
+
+          <button
+            v-if="publishStore.failedCount > 0"
+            type="button"
+            class="btn btn-xs btn-warning gap-1"
+            @click="resetAllFailed"
+          >
+            <arrow-path-icon class="w-3.5 h-3.5" aria-hidden="true" />
+            {{ t('studio.filters.resetFailedAll', { n: publishStore.failedCount }) }}
+          </button>
+        </div>
+      </search>
+
+      <!-- Empty Queue State -->
       <section
         v-if="!publishStore.isLoading && publishStore.items.length === 0"
         class="bg-base-200 border border-dashed border-base-300 rounded-box p-10 text-center flex flex-col items-center gap-3"
@@ -172,10 +246,23 @@
         </div>
       </section>
 
+      <!-- Filtered Empty State -->
+      <section
+        v-else-if="!publishStore.isLoading && filteredItems.length === 0"
+        class="bg-base-200 border border-dashed border-base-300 rounded-box p-8 text-center flex flex-col items-center gap-3"
+      >
+        <p class="text-sm opacity-80">
+          {{ t('studio.filters.noMatches') }}
+        </p>
+        <button type="button" class="btn btn-soft btn-xs" @click="clearFilters">
+          {{ t('studio.filters.clearFilters') }}
+        </button>
+      </section>
+
       <!-- Responsive Clip Queue Grid -->
       <section v-else class="studio-grid">
         <article
-          v-for="item in publishStore.items"
+          v-for="item in filteredItems"
           :key="item.id"
           class="studio-card bg-base-200 border border-base-300 rounded-box overflow-clip flex flex-col"
         >
@@ -222,38 +309,66 @@
               </p>
             </header>
 
-            <!-- Per-Platform Status Pills -->
+            <!-- Per-Platform Status Pills & Quick Copy/Post Actions -->
             <div class="flex flex-col gap-1.5">
               <div
                 v-for="platform in platformDefs"
                 :key="platform.id"
-                class="flex items-center justify-between gap-2 bg-base-100 rounded-field px-2.5 py-1.5 text-xs"
+                class="flex flex-col gap-1 bg-base-100 rounded-field px-2.5 py-1.5 text-xs"
               >
-                <span class="font-medium">{{ t(platform.shortLabelKey) }}</span>
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span
-                    class="badge badge-xs"
-                    :class="statusBadgeClass(item[platform.id].status)"
-                    :title="item[platform.id].lastError ?? ''"
-                  >
-                    {{ t(`studio.status.${item[platform.id].status}`) }}
-                  </span>
-                  <button
-                    v-if="item[platform.id].enabled && item[platform.id].status !== 'posted'"
-                    type="button"
-                    class="btn btn-xs btn-ghost px-1.5 min-h-6"
-                    :disabled="publishStore.busyItemIds.has(item.id)"
-                    :aria-label="t('studio.actions.postSinglePlatform', { platform: t(platform.labelKey), title: item.youtubeTitle })"
-                    @click="publishSingle(item.id, platform.id)"
-                  >
-                    <paper-airplane-icon class="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium">{{ t(platform.shortLabelKey) }}</span>
+                  <div class="flex items-center gap-1 min-w-0">
+                    <span
+                      class="badge badge-xs"
+                      :class="statusBadgeClass(item[platform.id].status)"
+                    >
+                      {{ t(`studio.status.${item[platform.id].status}`) }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-ghost px-1.5 min-h-6"
+                      :aria-label="t('studio.actions.copyPlatformFor', { platform: t(platform.labelKey), title: item.youtubeTitle })"
+                      @click="copyPlatformCaption(item, platform.id)"
+                    >
+                      <clipboard-document-icon class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      v-if="item[platform.id].enabled && item[platform.id].status !== 'posted'"
+                      type="button"
+                      class="btn btn-xs btn-ghost px-1.5 min-h-6"
+                      :disabled="publishStore.busyItemIds.has(item.id)"
+                      :aria-label="t('studio.actions.postSinglePlatform', { platform: t(platform.labelKey), title: item.youtubeTitle })"
+                      @click="publishSingle(item.id, platform.id)"
+                    >
+                      <paper-airplane-icon class="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
+                <p
+                  v-if="item[platform.id].status === 'failed' && item[platform.id].lastError"
+                  class="text-[11px] text-error leading-tight line-clamp-2"
+                  :title="item[platform.id].lastError ?? ''"
+                >
+                  {{ item[platform.id].lastError }}
+                </p>
               </div>
             </div>
 
-            <footer class="mt-auto pt-2 border-t border-base-300 flex flex-wrap items-center gap-2">
+            <footer class="mt-auto pt-2 border-t border-base-300 flex flex-wrap items-center gap-1.5">
               <button
+                v-if="hasFailedPlatform(item)"
+                type="button"
+                class="btn btn-warning btn-xs grow min-h-8 gap-1"
+                :disabled="publishStore.busyItemIds.has(item.id)"
+                :aria-label="t('studio.actions.retryFailedFor', { title: item.youtubeTitle })"
+                @click="retryFailedClip(item.id)"
+              >
+                <arrow-path-icon class="w-3.5 h-3.5" aria-hidden="true" />
+                {{ t('studio.actions.retryFailed') }}
+              </button>
+              <button
+                v-else
                 type="button"
                 class="btn btn-primary btn-xs grow min-h-8 gap-1"
                 :disabled="publishStore.busyItemIds.has(item.id)"
@@ -275,6 +390,14 @@
                 @click="openEditor(item)"
               >
                 {{ t('studio.actions.edit') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs min-h-8"
+                :aria-label="t('studio.actions.exportPackFor', { title: item.youtubeTitle })"
+                @click="exportClipPack(item.id)"
+              >
+                <document-arrow-down-icon class="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -456,11 +579,14 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import {
+  ArrowPathIcon,
+  ClipboardDocumentIcon,
   ClockIcon,
+  DocumentArrowDownIcon,
   FilmIcon,
   FolderIcon,
   PaperAirplaneIcon,
@@ -478,6 +604,9 @@ import { useDialog } from '../../composables/useDialog.ts';
 import { useOpener } from '../../composables/useOpener.ts';
 import type { PlatformKind, PublishItem, PublishStatus } from '../../tauri/types/publish.ts';
 
+type StatusFilter = 'all' | 'ready' | 'scheduled' | 'posted' | 'failed';
+type SortOption = 'newest' | 'viral' | 'scheduled';
+
 const { t } = useI18n();
 const publishStore = usePublishStore();
 const settingsStore = useSettingsStore();
@@ -488,11 +617,22 @@ const { revealPath } = useOpener();
 const dripIntervalHours = ref<number>(
   settingsStore.settings.output.video.uniqueness.dripIntervalHours || 4,
 );
+const activeFilter = ref<StatusFilter>('all');
+const searchQuery = ref('');
+const sortBy = ref<SortOption>('newest');
 
 const platformDefs: { id: PlatformKind; labelKey: string; shortLabelKey: string }[] = [
   { id: 'youtube', labelKey: 'studio.platforms.youtube', shortLabelKey: 'studio.platforms.youtubeShort' },
   { id: 'tiktok', labelKey: 'studio.platforms.tiktok', shortLabelKey: 'studio.platforms.tiktok' },
   { id: 'instagram', labelKey: 'studio.platforms.instagram', shortLabelKey: 'studio.platforms.instagramShort' },
+];
+
+const statusFilterDefs: { id: StatusFilter; labelKey: string }[] = [
+  { id: 'all', labelKey: 'studio.filters.all' },
+  { id: 'ready', labelKey: 'studio.filters.ready' },
+  { id: 'scheduled', labelKey: 'studio.filters.scheduled' },
+  { id: 'posted', labelKey: 'studio.filters.posted' },
+  { id: 'failed', labelKey: 'studio.filters.failed' },
 ];
 
 const editorDialogRef = ref<HTMLDialogElement | null>(null);
@@ -514,6 +654,69 @@ const draft = reactive({
 onMounted(() => {
   void publishStore.refresh();
 });
+
+function getPlatformStates(item: PublishItem) {
+  return [item.youtube, item.tiktok, item.instagram];
+}
+
+function hasFailedPlatform(item: PublishItem): boolean {
+  return getPlatformStates(item).some(s => s.enabled && s.status === 'failed');
+}
+
+function matchesStatusFilter(item: PublishItem, filter: StatusFilter): boolean {
+  const states = getPlatformStates(item);
+  switch (filter) {
+    case 'ready':
+      return states.some(s => s.enabled && s.status === 'pending');
+    case 'scheduled':
+      return item.scheduledAt !== null || states.some(s => s.enabled && s.status === 'scheduled');
+    case 'posted':
+      return states.some(s => s.status === 'posted');
+    case 'failed':
+      return hasFailedPlatform(item);
+    default:
+      return true;
+  }
+}
+
+function matchesSearchQuery(item: PublishItem, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  const haystack = [
+    item.sourceTitle,
+    item.hookText,
+    item.youtubeTitle,
+    item.tiktokCaption,
+    item.instagramCaption,
+  ]
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(needle);
+}
+
+function compareQueueItems(a: PublishItem, b: PublishItem, sort: SortOption): number {
+  if (sort === 'viral') {
+    return (b.viralityScore ?? -1) - (a.viralityScore ?? -1);
+  }
+  if (sort === 'scheduled') {
+    const aSched = a.scheduledAt ?? Number.MAX_SAFE_INTEGER;
+    const bSched = b.scheduledAt ?? Number.MAX_SAFE_INTEGER;
+    return aSched - bSched;
+  }
+  return b.createdAt - a.createdAt;
+}
+
+const filteredItems = computed(() =>
+  publishStore.items
+    .filter(item => matchesStatusFilter(item, activeFilter.value) && matchesSearchQuery(item, searchQuery.value))
+    .slice()
+    .sort((a, b) => compareQueueItems(a, b, sortBy.value)),
+);
+
+function clearFilters() {
+  activeFilter.value = 'all';
+  searchQuery.value = '';
+}
 
 function isConnected(platform: PlatformKind): boolean {
   if (platform === 'youtube') return publishStore.authStatus.youtubeConnected;
@@ -560,6 +763,54 @@ function epochToLocalInput(epochSecs: number | null): string {
   const d = new Date(epochSecs * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildPlatformCopyText(item: PublishItem, platform: PlatformKind): string {
+  if (platform === 'youtube') {
+    return `${item.youtubeTitle}\n\n${item.youtubeDescription}`.trim();
+  }
+  if (platform === 'tiktok') {
+    return item.tiktokCaption;
+  }
+  return item.instagramCaption;
+}
+
+async function copyPlatformCaption(item: PublishItem, platform: PlatformKind) {
+  const text = buildPlatformCopyText(item, platform);
+  const labelKey = platformDefs.find(p => p.id === platform)?.labelKey ?? 'studio.platforms.youtube';
+  try {
+    await navigator.clipboard.writeText(text);
+    toastStore.showToast(
+      t('studio.toasts.copied', { platform: t(labelKey) }),
+      { style: 'success' },
+    );
+  } catch (err) {
+    toastStore.showToast(String(err), { style: 'error' });
+  }
+}
+
+async function exportClipPack(id: string) {
+  try {
+    const exportedPath = await publishStore.exportPublishPack(id);
+    toastStore.showToast(t('studio.toasts.exported'), { style: 'success' });
+    await revealPath(exportedPath);
+  } catch (err) {
+    toastStore.showToast(String(err), { style: 'error' });
+  }
+}
+
+async function retryFailedClip(id: string) {
+  try {
+    await publishStore.retryFailed(id);
+    toastStore.showToast(t('studio.toasts.retried'), { style: 'success' });
+  } catch (err) {
+    toastStore.showToast(String(err), { style: 'error' });
+  }
+}
+
+async function resetAllFailed() {
+  const count = await publishStore.resetFailedAll();
+  toastStore.showToast(t('studio.toasts.resetFailed', { n: count }), { style: 'info' });
 }
 
 async function addLocalClip() {

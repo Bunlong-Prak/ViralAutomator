@@ -1000,15 +1000,39 @@
     "stats": {
       "total": "{n} total",
       "scheduled": "{n} scheduled",
-      "posted": "{n} posted"
+      "posted": "{n} posted",
+      "failed": "{n} failed"
+    },
+    "filters": {
+      "searchLabel": "Search clips",
+      "searchPlaceholder": "Filter by title, hook, or caption…",
+      "sortLabel": "Sort clips",
+      "all": "All",
+      "ready": "Ready",
+      "scheduled": "Scheduled",
+      "posted": "Posted",
+      "failed": "Failed",
+      "resetFailedAll": "Reset failed ({n})",
+      "noMatches": "No clips match the current filter.",
+      "clearFilters": "Reset filters"
+    },
+    "sort": {
+      "newest": "Newest first",
+      "viral": "Highest viral score",
+      "scheduled": "Next scheduled"
     },
     "actions": {
       "addVideo": "Add local video",
       "clearPosted": "Clear posted",
       "publishNow": "Publish now",
+      "retryFailed": "Retry failed",
       "edit": "Edit",
+      "exportPack": "Export pack",
       "publishAllFor": "Publish {title} to all enabled platforms",
+      "retryFailedFor": "Retry failed platforms for {title}",
       "postSinglePlatform": "Post {title} to {platform}",
+      "copyPlatformFor": "Copy {platform} caption for {title}",
+      "exportPackFor": "Export publish pack for {title}",
       "editFor": "Edit metadata and schedule for {title}",
       "openFolderFor": "Show {title} in folder",
       "removeFor": "Remove {title} from publish queue"
@@ -1053,7 +1077,11 @@
       "connected": "Account session saved!",
       "published": "Upload finished!",
       "updated": "Metadata and schedule saved.",
-      "regenerated": "Generated fresh viral copy with Gemini!"
+      "regenerated": "Generated fresh viral copy with Gemini!",
+      "copied": "Copied {platform} caption to clipboard.",
+      "exported": "Saved publish pack next to video!",
+      "retried": "Retried failed uploads.",
+      "resetFailed": "Reset {n} failed uploads back to queue."
     }
   },
   "updater": {
