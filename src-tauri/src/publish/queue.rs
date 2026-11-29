@@ -205,6 +205,45 @@ impl PublishQueueState {
     removed
   }
 
+  /// Resets failed platform states on a single item (or the entire queue) so they can be retried cleanly.
+  pub fn reset_failed(&self, app: &AppHandle, target_id: Option<&str>) -> usize {
+    let (reset_count, snapshot) = {
+      let mut guard = self.items.lock().unwrap();
+      let count = Self::reset_failed_in_slice(&mut guard, target_id);
+      (count, guard.clone())
+    };
+    if reset_count > 0 {
+      self.persist(&snapshot);
+      self.emit_updated(app, &snapshot);
+    }
+    reset_count
+  }
+
+  pub(crate) fn reset_failed_in_slice(items: &mut [PublishItem], target_id: Option<&str>) -> usize {
+    let mut reset_count = 0usize;
+    for item in items.iter_mut() {
+      if let Some(id) = target_id {
+        if item.id != id {
+          continue;
+        }
+      }
+      let has_schedule = item.scheduled_at.is_some();
+      for platform in PlatformKind::all() {
+        let state = item.platform_state_mut(platform);
+        if state.enabled && state.status == PublishStatus::Failed {
+          state.status = if has_schedule {
+            PublishStatus::Scheduled
+          } else {
+            PublishStatus::Pending
+          };
+          state.last_error = None;
+          reset_count += 1;
+        }
+      }
+    }
+    reset_count
+  }
+
   /// Auto-staggers all unscheduled pending items by `interval_hours` so platforms don't flag spam bursts.
   pub fn auto_schedule_pending(&self, app: &AppHandle, interval_hours: u32) -> Vec<PublishItem> {
     let now = now_epoch_secs();
@@ -288,6 +327,45 @@ impl PublishQueueState {
   }
 }
 
+/// Formats a human-readable, copy-paste-ready multi-platform publishing brief for a clip.
+pub fn format_publish_pack_text(item: &PublishItem) -> String {
+  let score_line = item
+    .virality_score
+    .map(|s| format!("Virality Score: {s}/100\n"))
+    .unwrap_or_default();
+  let hashtags_line = item
+    .hashtags
+    .iter()
+    .map(|h| format!("#{}", h.trim_start_matches('#')))
+    .collect::<Vec<_>>()
+    .join(" ");
+
+  format!(
+    "=== VIRALAUTOMATOR PUBLISH PACK ===\n\
+    Source: {source}\n\
+    Video: {video}\n\
+    {score}\
+    3s Hook Banner: {hook}\n\
+    Hashtags: {hashtags}\n\n\
+    --- YOUTUBE SHORTS ---\n\
+    Title: {yt_title}\n\
+    Description:\n{yt_desc}\n\n\
+    --- TIKTOK ---\n\
+    {tt_caption}\n\n\
+    --- INSTAGRAM REELS ---\n\
+    {ig_caption}\n",
+    source = item.source_title,
+    video = item.video_path,
+    score = score_line,
+    hook = item.hook_text,
+    hashtags = hashtags_line,
+    yt_title = item.youtube_title,
+    yt_desc = item.youtube_description,
+    tt_caption = item.tiktok_caption,
+    ig_caption = item.instagram_caption,
+  )
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -307,7 +385,7 @@ mod tests {
       youtube_description: "desc".into(),
       tiktok_caption: "tt".into(),
       instagram_caption: "ig".into(),
-      hashtags: vec!["viral".into()],
+      hashtags: vec!["viral".into(), "shorts".into()],
       scheduled_at,
       created_at: 1000,
       youtube: PlatformPostState::new(true),
@@ -335,5 +413,39 @@ mod tests {
     let jobs = state.due_jobs(1000);
     assert_eq!(jobs, vec![("due".to_string(), PlatformKind::Youtube)]);
     let _ = std::fs::remove_dir_all(dir);
+  }
+
+  #[test]
+  fn reset_failed_clears_errors_and_restores_status() {
+    let mut unscheduled = sample_item("a", 90, None);
+    unscheduled.youtube.status = PublishStatus::Failed;
+    unscheduled.youtube.last_error = Some("Timeout".into());
+    unscheduled.tiktok.status = PublishStatus::Posted;
+
+    let mut scheduled = sample_item("b", 85, Some(9999));
+    scheduled.youtube.status = PublishStatus::Failed;
+    scheduled.youtube.last_error = Some("Login expired".into());
+
+    let mut items = vec![unscheduled, scheduled];
+    let count = PublishQueueState::reset_failed_in_slice(&mut items, None);
+
+    assert_eq!(count, 2);
+    assert_eq!(items[0].youtube.status, PublishStatus::Pending);
+    assert_eq!(items[0].youtube.last_error, None);
+    assert_eq!(items[0].tiktok.status, PublishStatus::Posted);
+    assert_eq!(items[1].youtube.status, PublishStatus::Scheduled);
+    assert_eq!(items[1].youtube.last_error, None);
+  }
+
+  #[test]
+  fn format_publish_pack_text_contains_all_platform_sections() {
+    let item = sample_item("clip1", 92, None);
+    let pack = format_publish_pack_text(&item);
+    assert!(pack.contains("Virality Score: 92/100"));
+    assert!(pack.contains("3s Hook Banner: WATCH THIS"));
+    assert!(pack.contains("--- YOUTUBE SHORTS ---"));
+    assert!(pack.contains("--- TIKTOK ---"));
+    assert!(pack.contains("--- INSTAGRAM REELS ---"));
+    assert!(pack.contains("#viral #shorts"));
   }
 }

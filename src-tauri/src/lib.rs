@@ -23,9 +23,10 @@ use crate::logging::LogStoreState;
 use crate::menu::setup_menu;
 use crate::paths::PathsManager;
 use crate::publish::commands::{
-  publish_auth_status, publish_auto_schedule, publish_item_now, publish_open_login,
-  publish_queue_add, publish_queue_clear_posted, publish_queue_list, publish_queue_remove,
-  publish_queue_update, publish_regenerate_metadata,
+  publish_auth_status, publish_auto_schedule, publish_export_pack, publish_item_now,
+  publish_open_login, publish_queue_add, publish_queue_clear_posted, publish_queue_list,
+  publish_queue_remove, publish_queue_update, publish_regenerate_metadata,
+  publish_reset_failed_all, publish_retry_failed,
 };
 use crate::publish::queue::PublishQueueState;
 use crate::publish::runner::{start_drip_scheduler, PublishExecutionLock};
@@ -214,6 +215,9 @@ pub fn run() {
       publish_open_login,
       publish_auth_status,
       publish_regenerate_metadata,
+      publish_retry_failed,
+      publish_reset_failed_all,
+      publish_export_pack,
     ])
     .build(tauri::generate_context!())
     .expect("error while running tauri application");

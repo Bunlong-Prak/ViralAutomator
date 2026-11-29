@@ -3,7 +3,7 @@ use crate::publish::models::{
   PlatformAuthStatus, PlatformKind, PlatformPostState, PublishItem, PublishItemUpdate,
   PublishStatus,
 };
-use crate::publish::queue::{now_epoch_secs, PublishQueueState};
+use crate::publish::queue::{format_publish_pack_text, now_epoch_secs, PublishQueueState};
 use crate::publish::runner::{check_auth_status, execute_platform_publish, open_platform_login};
 use crate::SharedConfig;
 use std::path::Path;
@@ -180,4 +180,81 @@ pub async fn publish_regenerate_metadata(
       ..Default::default()
     },
   )
+}
+
+#[tauri::command]
+pub async fn publish_retry_failed(
+  app: AppHandle,
+  queue: State<'_, PublishQueueState>,
+  id: String,
+) -> Result<(), String> {
+  let item = queue
+    .get(&id)
+    .ok_or_else(|| format!("Publish queue item not found: {id}"))?;
+
+  let failed_platforms: Vec<PlatformKind> = PlatformKind::all()
+    .into_iter()
+    .filter(|&p| {
+      let state = item.platform_state(p);
+      state.enabled && state.status == PublishStatus::Failed
+    })
+    .collect();
+
+  if failed_platforms.is_empty() {
+    return Err("No failed platforms to retry for this item".to_string());
+  }
+
+  queue.reset_failed(&app, Some(&id));
+
+  let mut errors = Vec::new();
+  for platform in failed_platforms {
+    let latest = queue.get(&id).unwrap_or_else(|| item.clone());
+    if let Err(e) = execute_platform_publish(&app, &latest, platform).await {
+      errors.push(format!("{}: {}", platform.profile_name(), e));
+    }
+  }
+
+  if errors.is_empty() {
+    Ok(())
+  } else {
+    Err(errors.join(" | "))
+  }
+}
+
+#[tauri::command]
+pub fn publish_reset_failed_all(app: AppHandle, queue: State<'_, PublishQueueState>) -> usize {
+  queue.reset_failed(&app, None)
+}
+
+#[tauri::command]
+pub async fn publish_export_pack(
+  queue: State<'_, PublishQueueState>,
+  id: String,
+) -> Result<String, String> {
+  let item = queue
+    .get(&id)
+    .ok_or_else(|| format!("Publish queue item not found: {id}"))?;
+
+  let video_path = Path::new(&item.video_path);
+  let parent = video_path.parent().unwrap_or_else(|| Path::new("."));
+  let stem = video_path
+    .file_stem()
+    .and_then(|s| s.to_str())
+    .unwrap_or("viral_clip");
+
+  let txt_path = parent.join(format!("{stem}_publish_pack.txt"));
+  let json_path = parent.join(format!("{stem}_publish_pack.json"));
+
+  let txt_body = format_publish_pack_text(&item);
+  let json_body = serde_json::to_string_pretty(&item)
+    .map_err(|e| format!("Failed to serialize publish pack JSON: {e}"))?;
+
+  tokio::fs::write(&txt_path, txt_body)
+    .await
+    .map_err(|e| format!("Failed to write publish pack text file: {e}"))?;
+  tokio::fs::write(&json_path, json_body)
+    .await
+    .map_err(|e| format!("Failed to write publish pack JSON file: {e}"))?;
+
+  Ok(txt_path.to_string_lossy().into_owned())
 }
