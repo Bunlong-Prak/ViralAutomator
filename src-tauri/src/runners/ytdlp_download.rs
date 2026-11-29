@@ -170,6 +170,7 @@ pub async fn run_ytdlp_download(
                   if let Some(watermark) = u.watermark_text.as_ref() { uniqueness_config.watermark_text = watermark.clone(); }
                   if let Some(ai_caps) = u.ai_captions { uniqueness_config.ai_captions = ai_caps; }
                   if let Some(hormozi) = u.hormozi_captions { uniqueness_config.hormozi_captions = hormozi; }
+                  if let Some(preset) = u.caption_preset.as_ref() { uniqueness_config.caption_preset = preset.clone(); }
                   if let Some(hook_banner) = u.hook_banner_enabled { uniqueness_config.hook_banner_enabled = hook_banner; }
                   if let Some(ai_meta) = u.ai_metadata { uniqueness_config.ai_metadata = ai_meta; }
                   if let Some(provider) = u.caption_provider.as_ref() { uniqueness_config.caption_provider = provider.clone(); }
@@ -804,6 +805,7 @@ async fn run_ai_shorts_extraction(
         &seg_srt_content,
         hook_opt,
         uniqueness.ai_captions && has_seg_srt,
+        &uniqueness.caption_preset,
       );
       tokio::fs::write(&sub_path, ass_doc).await.is_ok()
     } else if has_seg_srt && uniqueness.ai_captions {
@@ -940,6 +942,7 @@ async fn run_ai_captions_and_filters(
       srt_content,
       hook_banner,
       uniqueness.ai_captions && !srt_content.trim().is_empty(),
+      &uniqueness.caption_preset,
     );
     tokio::fs::write(&sub_path, ass_doc)
       .await

@@ -661,6 +661,16 @@
             "label": "3-second viral hook banner",
             "hint": "Pin a bold AI-generated attention hook at the top of the video for the first 3 seconds."
           },
+          "captionPreset": {
+            "label": "Caption & hook color theme:",
+            "hint": "Controls the active spoken-word highlight and 3-second hook banner color palette.",
+            "options": {
+              "hormozi": "Hormozi — Bold Electric Yellow",
+              "mrbeast": "MrBeast — High-Contrast Neon Green",
+              "clean": "Clean Tech — Electric Cyan",
+              "fire": "Fire — Viral Red-Orange"
+            }
+          },
           "captionProvider": {
             "label": "Caption Provider:",
             "options": {

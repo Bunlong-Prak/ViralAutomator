@@ -1,6 +1,7 @@
 import {
   AudioFormat,
   AudioPostprocessPreset,
+  CaptionPreset,
   TranscodePolicy,
   VideoContainer,
   VideoPostprocessMode,
@@ -49,6 +50,7 @@ export interface UniquenessSettings {
   watermarkText: string;
   aiCaptions: boolean;
   hormoziCaptions: boolean;
+  captionPreset: CaptionPreset;
   hookBannerEnabled: boolean;
   aiMetadata: boolean;
   captionProvider: string;
@@ -223,6 +225,7 @@ export const defaultOutputSettings: OutputSettings = {
       watermarkText: '',
       aiCaptions: true,
       hormoziCaptions: true,
+      captionPreset: 'hormozi',
       hookBannerEnabled: true,
       aiMetadata: true,
       captionProvider: 'gemini',

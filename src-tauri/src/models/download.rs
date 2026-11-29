@@ -166,6 +166,7 @@ pub struct UniquenessOverrides {
   pub watermark_text: Option<String>,
   pub ai_captions: Option<bool>,
   pub hormozi_captions: Option<bool>,
+  pub caption_preset: Option<String>,
   pub hook_banner_enabled: Option<bool>,
   pub ai_metadata: Option<bool>,
   pub caption_provider: Option<String>,

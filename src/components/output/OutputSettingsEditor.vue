@@ -322,6 +322,55 @@
                     </div>
 
                     <div
+                        v-if="
+                            (outputState.video.uniqueness.aiCaptions
+                                && outputState.video.uniqueness.hormoziCaptions)
+                                || outputState.video.uniqueness.hookBannerEnabled
+                        "
+                        class="mb-4 flex flex-col gap-1"
+                    >
+                        <label
+                            class="font-semibold"
+                            :for="fieldId('uniqueness-caption-preset')"
+                        >
+                            {{
+                                t("settings.output.tabs.uniqueness.captionPreset.label")
+                            }}
+                        </label>
+                        <select
+                            :id="fieldId('uniqueness-caption-preset')"
+                            v-model="outputState.video.uniqueness.captionPreset"
+                            class="select select-bordered rounded-xl w-full"
+                        >
+                            <option value="hormozi">
+                                {{
+                                    t("settings.output.tabs.uniqueness.captionPreset.options.hormozi")
+                                }}
+                            </option>
+                            <option value="mrbeast">
+                                {{
+                                    t("settings.output.tabs.uniqueness.captionPreset.options.mrbeast")
+                                }}
+                            </option>
+                            <option value="clean">
+                                {{
+                                    t("settings.output.tabs.uniqueness.captionPreset.options.clean")
+                                }}
+                            </option>
+                            <option value="fire">
+                                {{
+                                    t("settings.output.tabs.uniqueness.captionPreset.options.fire")
+                                }}
+                            </option>
+                        </select>
+                        <p class="label">
+                            {{
+                                t("settings.output.tabs.uniqueness.captionPreset.hint")
+                            }}
+                        </p>
+                    </div>
+
+                    <div
                         v-if="outputState.video.uniqueness.aiCaptions"
                         class="mb-4 flex flex-col gap-1"
                     >

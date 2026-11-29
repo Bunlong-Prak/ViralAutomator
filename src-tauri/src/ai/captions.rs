@@ -1,5 +1,60 @@
-/// Generates viral Hormozi-style word-by-word animated ASS subtitles and 3-second hook banners
-/// sized for 1080x1920 vertical short-form video (YouTube Shorts, TikTok, Instagram Reels).
+//! Generates viral word-by-word animated ASS subtitles and 3-second hook banners
+//! sized for 1080x1920 vertical short-form video (YouTube Shorts, TikTok, Instagram Reels).
+
+/// Selectable visual color themes for animated captions and hook banners.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptionPreset {
+  Hormozi,
+  MrBeast,
+  Clean,
+  Fire,
+}
+
+/// ASS BGR (`&H00BBGGRR`) color palette for a caption theme preset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaptionPalette {
+  pub highlight_bgr: &'static str,
+  pub hook_bg_bgr: &'static str,
+  pub hook_text_bgr: &'static str,
+}
+
+impl CaptionPreset {
+  /// Parses a preset identifier case-insensitively, defaulting to `Hormozi`.
+  pub fn from_str_lossy(raw: &str) -> Self {
+    match raw.trim().to_ascii_lowercase().as_str() {
+      "mrbeast" => Self::MrBeast,
+      "clean" => Self::Clean,
+      "fire" => Self::Fire,
+      _ => Self::Hormozi,
+    }
+  }
+
+  /// Returns high-contrast ASS BGR colors tuned for mobile vertical readability.
+  pub fn palette(self) -> CaptionPalette {
+    match self {
+      Self::Hormozi => CaptionPalette {
+        highlight_bgr: "&H0000E5FF", // Electric yellow (#FFE500)
+        hook_bg_bgr: "&H0000E5FF",
+        hook_text_bgr: "&H00101010",
+      },
+      Self::MrBeast => CaptionPalette {
+        highlight_bgr: "&H0045FF39", // Neon green (#39FF45)
+        hook_bg_bgr: "&H0045FF39",
+        hook_text_bgr: "&H00101010",
+      },
+      Self::Clean => CaptionPalette {
+        highlight_bgr: "&H00FFE600", // Electric cyan (#00E6FF)
+        hook_bg_bgr: "&H00FFE600",
+        hook_text_bgr: "&H00101010",
+      },
+      Self::Fire => CaptionPalette {
+        highlight_bgr: "&H00226BFF", // Vibrant orange-red (#FF6B22)
+        hook_bg_bgr: "&H00226BFF",
+        hook_text_bgr: "&H00FFFFFF",
+      },
+    }
+  }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SrtCue {
@@ -123,13 +178,15 @@ fn chunk_words(words: &[&str]) -> Vec<Vec<String>> {
 
 /// Builds a complete ASS subtitle document for 1080x1920 vertical videos with:
 /// - Optional 3-second viral hook banner pinned in the upper safe zone (0:00 -> 0:03.2)
-/// - Word-by-word highlighted Hormozi-style dynamic captions in the lower-middle safe zone
+/// - Word-by-word highlighted dynamic captions styled with the chosen `CaptionPreset`
 pub fn build_hormozi_ass(
   srt_content: &str,
   hook_banner: Option<&str>,
   include_captions: bool,
+  preset: &str,
 ) -> String {
-  let mut ass = String::from(
+  let palette = CaptionPreset::from_str_lossy(preset).palette();
+  let mut ass = format!(
     "[Script Info]\n\
     ScriptType: v4.00+\n\
     PlayResX: 1080\n\
@@ -138,13 +195,16 @@ pub fn build_hormozi_ass(
     WrapStyle: 2\n\n\
     [V4+ Styles]\n\
     Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
-    Style: Hormozi,Arial,82,&H00FFFFFF,&H0000E5FF,&H00000000,&H96000000,-1,0,0,0,100,100,1,0,1,8,4,2,70,70,440,1\n\
-    Style: HookBanner,Arial,66,&H00101010,&H00101010,&H0000E5FF,&H0000E5FF,-1,0,0,0,100,100,1,0,3,22,0,8,90,90,230,1\n\n\
+    Style: Hormozi,Arial,82,&H00FFFFFF,{highlight},&H00000000,&H96000000,-1,0,0,0,100,100,1,0,1,8,4,2,70,70,440,1\n\
+    Style: HookBanner,Arial,66,{hook_text},{hook_text},{hook_bg},{hook_bg},-1,0,0,0,100,100,1,0,3,22,0,8,90,90,230,1\n\n\
     [Events]\n\
     Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
+    highlight = palette.highlight_bgr,
+    hook_text = palette.hook_text_bgr,
+    hook_bg = palette.hook_bg_bgr,
   );
 
-  // 1. 3-second viral hook banner (high contrast bold yellow pill at top safe zone)
+  // 1. 3-second viral hook banner (high contrast pill at top safe zone)
   if let Some(hook) = hook_banner {
     let cleaned = hook.trim().to_uppercase();
     if !cleaned.is_empty() {
@@ -156,7 +216,7 @@ pub fn build_hormozi_ass(
     }
   }
 
-  // 2. Word-by-word active-highlight Hormozi captions
+  // 2. Word-by-word active-highlight captions
   if include_captions {
     let cues = parse_srt_cues(srt_content);
     for cue in cues {
@@ -188,7 +248,7 @@ pub fn build_hormozi_ass(
         let chunk_duration = (cue_duration * (chunk_chars as f64 / total_chars as f64)).max(0.15);
         let chunk_end = (cursor + chunk_duration).min(cue.end_secs);
 
-        // Step through each word in the chunk, highlighting the spoken word in bright viral yellow
+        // Step through each word in the chunk, highlighting the spoken word with the preset accent
         let mut word_cursor = cursor;
         for (idx, _) in chunk.iter().enumerate() {
           let w_chars = chunk[idx].chars().count().max(1);
@@ -211,10 +271,10 @@ pub fn build_hormozi_ass(
             }
             let escaped = escape_ass_text(word);
             if j == idx {
-              // Active word: vibrant viral yellow (&H0000E5FF in ASS BGR) + subtle zoom emphasis
+              // Active word: preset highlight color + subtle zoom emphasis
               line_text.push_str(&format!(
-                "{{\\c&H0000E5FF&\\fscx112\\fscy112}}{}{{\\c&H00FFFFFF&\\fscx100\\fscy100}}",
-                escaped
+                "{{\\c{}&\\fscx112\\fscy112}}{}{{\\c&H00FFFFFF&\\fscx100\\fscy100}}",
+                palette.highlight_bgr, escaped
               ));
             } else {
               line_text.push_str(&escaped);
@@ -255,7 +315,7 @@ mod tests {
   #[test]
   fn build_hormozi_ass_includes_hook_and_word_highlights() {
     let srt = "1\n00:00:00,500 --> 00:00:02,000\nStop doing this\n";
-    let ass = build_hormozi_ass(srt, Some("WAIT FOR THIS"), true);
+    let ass = build_hormozi_ass(srt, Some("WAIT FOR THIS"), true, "hormozi");
     assert!(ass.contains("PlayResX: 1080"));
     assert!(ass.contains("PlayResY: 1920"));
     assert!(ass.contains("HookBanner"));
@@ -269,8 +329,29 @@ mod tests {
 
   #[test]
   fn build_hormozi_ass_hook_only_without_captions() {
-    let ass = build_hormozi_ass("", Some("BIG SECRET"), false);
+    let ass = build_hormozi_ass("", Some("BIG SECRET"), false, "hormozi");
     assert!(ass.contains("BIG SECRET"));
     assert!(!ass.contains("Hormozi,,"));
+  }
+
+  #[test]
+  fn caption_preset_applies_expected_ass_palettes_and_falls_back() {
+    let srt = "1\n00:00:00,000 --> 00:00:01,500\nViral growth\n";
+
+    let mrbeast = build_hormozi_ass(srt, Some("HOOK"), true, "mrbeast");
+    assert!(mrbeast.contains(r"\c&H0045FF39&"));
+    assert!(
+      mrbeast.contains("Style: HookBanner,Arial,66,&H00101010,&H00101010,&H0045FF39,&H0045FF39")
+    );
+
+    let clean = build_hormozi_ass(srt, Some("HOOK"), true, "clean");
+    assert!(clean.contains(r"\c&H00FFE600&"));
+
+    let fire = build_hormozi_ass(srt, Some("HOOK"), true, "FIRE");
+    assert!(fire.contains(r"\c&H00226BFF&"));
+    assert!(fire.contains("Style: HookBanner,Arial,66,&H00FFFFFF,&H00FFFFFF,&H00226BFF,&H00226BFF"));
+
+    let fallback = build_hormozi_ass(srt, Some("HOOK"), true, "unknown-preset");
+    assert!(fallback.contains(r"\c&H0000E5FF&"));
   }
 }

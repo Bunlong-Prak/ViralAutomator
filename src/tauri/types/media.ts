@@ -97,6 +97,8 @@ export type OutputOverrides = {
   partialDownload?: PartialDownload;
 };
 
+export type CaptionPreset = 'hormozi' | 'mrbeast' | 'clean' | 'fire';
+
 export type UniquenessOverrides = {
   enabled?: boolean;
   flipHorizontal?: boolean;
@@ -105,6 +107,7 @@ export type UniquenessOverrides = {
   watermarkText?: string;
   aiCaptions?: boolean;
   hormoziCaptions?: boolean;
+  captionPreset?: CaptionPreset;
   hookBannerEnabled?: boolean;
   aiMetadata?: boolean;
   captionProvider?: string;
