@@ -1,4 +1,5 @@
 import {
+  captureFailureScreenshot,
   launchPlatformContext,
   parsePosterArgs,
   replaceContentEditableText,
@@ -99,6 +100,7 @@ async function run() {
     console.log('Successfully published to YouTube Shorts!');
   } catch (err) {
     console.error('YouTube Shorts upload failed:', err?.message || err);
+    await captureFailureScreenshot(page, 'youtube');
     process.exitCode = 1;
   } finally {
     await context.close();

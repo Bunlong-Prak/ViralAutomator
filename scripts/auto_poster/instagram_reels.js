@@ -1,4 +1,5 @@
 import {
+  captureFailureScreenshot,
   launchPlatformContext,
   parsePosterArgs,
   replaceContentEditableText,
@@ -127,6 +128,7 @@ async function run() {
     console.log('Successfully published to Instagram Reels!');
   } catch (err) {
     console.error('Instagram Reels upload failed:', err?.message || err);
+    await captureFailureScreenshot(page, 'instagram');
     process.exitCode = 1;
   } finally {
     await context.close();

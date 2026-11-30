@@ -81,3 +81,20 @@ export function validateVideoFile(videoPath) {
     throw new Error(`Video file not found: ${videoPath}`);
   }
 }
+
+export async function captureFailureScreenshot(page, platform) {
+  if (!page || page.isClosed()) {
+    return null;
+  }
+  try {
+    const debugDir = path.join(__dirname, '..', '..', '.auth_profiles', 'debug');
+    fs.mkdirSync(debugDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const screenshotPath = path.join(debugDir, `${platform}_error_${stamp}.png`);
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+    console.error(`Saved failure screenshot to ${screenshotPath}`);
+    return screenshotPath;
+  } catch {
+    return null;
+  }
+}

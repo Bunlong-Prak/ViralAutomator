@@ -1,4 +1,5 @@
 import {
+  captureFailureScreenshot,
   launchPlatformContext,
   parsePosterArgs,
   replaceContentEditableText,
@@ -90,6 +91,7 @@ async function run() {
     console.log('Successfully submitted video to TikTok!');
   } catch (err) {
     console.error('TikTok upload failed:', err?.message || err);
+    await captureFailureScreenshot(page, 'tiktok');
     process.exitCode = 1;
   } finally {
     await context.close();
