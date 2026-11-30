@@ -4,7 +4,10 @@ use crate::publish::models::{
   PublishStatus,
 };
 use crate::publish::queue::{format_publish_pack_text, now_epoch_secs, PublishQueueState};
-use crate::publish::runner::{check_auth_status, execute_platform_publish, open_platform_login};
+use crate::publish::runner::{
+  check_auth_status, clear_platform_session, execute_platform_publish, open_platform_login,
+  PublishExecutionLock,
+};
 use crate::SharedConfig;
 use std::path::Path;
 use tauri::{AppHandle, State};
@@ -151,6 +154,15 @@ pub async fn publish_open_login(platform: PlatformKind) -> Result<(), String> {
 #[tauri::command]
 pub fn publish_auth_status() -> PlatformAuthStatus {
   check_auth_status()
+}
+
+#[tauri::command]
+pub async fn publish_disconnect_platform(
+  exec_lock: State<'_, PublishExecutionLock>,
+  platform: PlatformKind,
+) -> Result<PlatformAuthStatus, String> {
+  let _guard = exec_lock.0.lock().await;
+  clear_platform_session(platform)
 }
 
 #[tauri::command]

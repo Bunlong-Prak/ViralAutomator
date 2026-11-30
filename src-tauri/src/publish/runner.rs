@@ -84,6 +84,32 @@ pub fn check_auth_status() -> PlatformAuthStatus {
   }
 }
 
+fn clear_platform_session_in_root(auth_root: &Path, platform: PlatformKind) -> Result<(), String> {
+  let profile_dir = auth_root.join(platform.profile_name());
+  if profile_dir.exists() {
+    std::fs::remove_dir_all(&profile_dir)
+      .map_err(|e| format!("Failed to clear {} session: {e}", platform.profile_name()))?;
+  }
+
+  if platform == PlatformKind::Youtube {
+    let legacy_yt = auth_root
+      .parent()
+      .unwrap_or_else(|| Path::new("."))
+      .join(".youtube_auth");
+    if legacy_yt.exists() {
+      std::fs::remove_dir_all(&legacy_yt)
+        .map_err(|e| format!("Failed to clear legacy YouTube session: {e}"))?;
+    }
+  }
+
+  Ok(())
+}
+
+pub fn clear_platform_session(platform: PlatformKind) -> Result<PlatformAuthStatus, String> {
+  clear_platform_session_in_root(&resolve_auth_profiles_root(), platform)?;
+  Ok(check_auth_status())
+}
+
 pub async fn open_platform_login(platform: PlatformKind) -> Result<(), String> {
   let script_path = resolve_auto_poster_dir().join(platform.script_name());
   if !script_path.exists() {
@@ -252,4 +278,34 @@ pub fn start_drip_scheduler(app: AppHandle) {
       }
     }
   });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use uuid::Uuid;
+
+  #[test]
+  fn clear_platform_session_removes_target_and_keeps_others() {
+    let base = std::env::temp_dir().join(format!("viral_automator_test_{}", Uuid::new_v4()));
+    let auth_root = base.join(".auth_profiles");
+    let yt_dir = auth_root.join("youtube").join("Default");
+    let tt_dir = auth_root.join("tiktok").join("Default");
+    let legacy_yt = base.join(".youtube_auth");
+
+    std::fs::create_dir_all(&yt_dir).unwrap();
+    std::fs::create_dir_all(&tt_dir).unwrap();
+    std::fs::create_dir_all(&legacy_yt).unwrap();
+    std::fs::write(yt_dir.join("Cookies"), "yt").unwrap();
+    std::fs::write(tt_dir.join("Cookies"), "tt").unwrap();
+    std::fs::write(legacy_yt.join("Local State"), "legacy").unwrap();
+
+    clear_platform_session_in_root(&auth_root, PlatformKind::Youtube).unwrap();
+
+    assert!(!auth_root.join("youtube").exists());
+    assert!(!legacy_yt.exists());
+    assert!(profile_has_session(&auth_root.join("tiktok")));
+
+    let _ = std::fs::remove_dir_all(&base);
+  }
 }
