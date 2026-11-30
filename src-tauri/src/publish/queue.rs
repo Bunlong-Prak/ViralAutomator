@@ -74,6 +74,19 @@ impl PublishQueueState {
       .and_then(|g| g.iter().find(|i| i.id == id).cloned())
   }
 
+  pub fn find_by_video_path(&self, video_path: &str) -> Option<PublishItem> {
+    let target = std::fs::canonicalize(video_path).unwrap_or_else(|_| PathBuf::from(video_path));
+    self.items.lock().ok().and_then(|g| {
+      g.iter()
+        .find(|item| {
+          let existing = std::fs::canonicalize(&item.video_path)
+            .unwrap_or_else(|_| PathBuf::from(&item.video_path));
+          existing == target
+        })
+        .cloned()
+    })
+  }
+
   pub fn add(&self, app: &AppHandle, item: PublishItem) -> PublishItem {
     let snapshot = {
       let mut guard = self.items.lock().unwrap();
@@ -447,5 +460,24 @@ mod tests {
     assert!(pack.contains("--- TIKTOK ---"));
     assert!(pack.contains("--- INSTAGRAM REELS ---"));
     assert!(pack.contains("#viral #shorts"));
+  }
+
+  #[test]
+  fn find_by_video_path_matches_existing_clip() {
+    let dir = std::env::temp_dir().join(format!("va_pub_dedupe_{}", uuid::Uuid::new_v4()));
+    let state = PublishQueueState::new(dir.clone());
+    let clip = sample_item("clip-dup", 88, None);
+    let clip_path = clip.video_path.clone();
+
+    {
+      let mut g = state.items.lock().unwrap();
+      g.push(clip);
+    }
+
+    let found = state.find_by_video_path(&clip_path);
+    assert_eq!(found.map(|i| i.id), Some("clip-dup".to_string()));
+    assert!(state.find_by_video_path("/tmp/nonexistent.mp4").is_none());
+
+    let _ = std::fs::remove_dir_all(dir);
   }
 }

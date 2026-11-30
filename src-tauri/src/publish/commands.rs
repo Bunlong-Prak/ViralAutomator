@@ -32,6 +32,10 @@ pub async fn publish_queue_add(
     return Err(format!("Video file does not exist: {video_path}"));
   }
 
+  if let Some(existing) = queue.find_by_video_path(&video_path) {
+    return Ok(existing);
+  }
+
   let title = source_title
     .filter(|s| !s.trim().is_empty())
     .unwrap_or_else(|| {

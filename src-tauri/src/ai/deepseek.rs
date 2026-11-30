@@ -22,6 +22,19 @@ struct Choice {
   message: Message,
 }
 
+fn extract_json_object(content: &str) -> Result<&str, String> {
+  let start = content
+    .find('{')
+    .ok_or_else(|| "No JSON found".to_string())?;
+  let end = content
+    .rfind('}')
+    .ok_or_else(|| "No JSON found".to_string())?;
+  if end < start {
+    return Err("Malformed JSON boundaries".to_string());
+  }
+  Ok(&content[start..=end])
+}
+
 pub async fn generate_metadata(
   api_key: &str,
   original_title: &str,
@@ -83,10 +96,8 @@ pub async fn generate_metadata(
     .content
     .clone();
 
-  // Simple parsing of JSON from text
-  let start = content.find('{').ok_or("No JSON found")?;
-  let end = content.rfind('}').ok_or("No JSON found")? + 1;
-  let json_str = &content[start..end];
+  // Extract JSON object safely without panicking on malformed brace order
+  let json_str = extract_json_object(&content)?;
 
   #[derive(Deserialize)]
   struct Meta {
@@ -168,4 +179,24 @@ pub async fn generate_translation(
       .content
       .clone(),
   )
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn extract_json_object_extracts_embedded_object() {
+    let raw = "```json\n{\"title\":\"Hook\",\"description\":\"Desc\"}\n```";
+    assert_eq!(
+      extract_json_object(raw).unwrap(),
+      r#"{"title":"Hook","description":"Desc"}"#
+    );
+  }
+
+  #[test]
+  fn extract_json_object_rejects_inverted_or_missing_braces() {
+    assert!(extract_json_object("} not valid {").is_err());
+    assert!(extract_json_object("plain text without json").is_err());
+  }
 }
