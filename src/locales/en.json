@@ -998,7 +998,9 @@
       "connected": "Connected",
       "notConnected": "Not linked",
       "connect": "Sign in",
-      "reconnect": "Re-login"
+      "reconnect": "Re-login",
+      "disconnect": "Disconnect",
+      "disconnectFor": "Disconnect {platform}"
     },
     "scheduler": {
       "title": "Drip-Feed Scheduler",
@@ -1085,6 +1087,7 @@
       "scheduled": "Scheduled all pending clips spaced every {hours}h!",
       "openingLogin": "Opening browser window — sign in to save your session.",
       "connected": "Account session saved!",
+      "disconnected": "Disconnected {platform} session.",
       "published": "Upload finished!",
       "updated": "Metadata and schedule saved.",
       "regenerated": "Generated fresh viral copy with Gemini!",

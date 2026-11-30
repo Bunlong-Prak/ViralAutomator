@@ -66,20 +66,32 @@
                   {{ isConnected(platform.id) ? t('studio.accounts.connected') : t('studio.accounts.notConnected') }}
                 </span>
               </div>
-              <button
-                type="button"
-                class="btn btn-xs w-full"
-                :class="isConnected(platform.id) ? 'btn-soft' : 'btn-primary'"
-                :disabled="publishStore.connectingPlatform !== null"
-                @click="connectAccount(platform.id)"
-              >
-                <span
-                  v-if="publishStore.connectingPlatform === platform.id"
-                  class="loading loading-spinner loading-xs"
-                  aria-hidden="true"
-                />
-                {{ isConnected(platform.id) ? t('studio.accounts.reconnect') : t('studio.accounts.connect') }}
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="btn btn-xs grow"
+                  :class="isConnected(platform.id) ? 'btn-soft' : 'btn-primary'"
+                  :disabled="publishStore.connectingPlatform !== null"
+                  @click="connectAccount(platform.id)"
+                >
+                  <span
+                    v-if="publishStore.connectingPlatform === platform.id"
+                    class="loading loading-spinner loading-xs"
+                    aria-hidden="true"
+                  />
+                  {{ isConnected(platform.id) ? t('studio.accounts.reconnect') : t('studio.accounts.connect') }}
+                </button>
+                <button
+                  v-if="isConnected(platform.id)"
+                  type="button"
+                  class="btn btn-xs btn-ghost text-error"
+                  :disabled="publishStore.connectingPlatform !== null"
+                  :aria-label="t('studio.accounts.disconnectFor', { platform: t(platform.labelKey) })"
+                  @click="disconnectAccount(platform.id)"
+                >
+                  {{ t('studio.accounts.disconnect') }}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -844,6 +856,19 @@ async function connectAccount(platform: PlatformKind) {
   try {
     await publishStore.connectPlatform(platform);
     toastStore.showToast(t('studio.toasts.connected'), { style: 'success' });
+  } catch (err) {
+    toastStore.showToast(String(err), { style: 'error' });
+  }
+}
+
+async function disconnectAccount(platform: PlatformKind) {
+  const labelKey = platformDefs.find(p => p.id === platform)?.labelKey ?? 'studio.platforms.youtube';
+  try {
+    await publishStore.disconnectPlatform(platform);
+    toastStore.showToast(
+      t('studio.toasts.disconnected', { platform: t(labelKey) }),
+      { style: 'info' },
+    );
   } catch (err) {
     toastStore.showToast(String(err), { style: 'error' });
   }

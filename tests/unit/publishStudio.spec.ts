@@ -78,6 +78,13 @@ async function mountStudio(clips: PublishItem[]) {
     if (cmd === 'publish_export_pack') {
       return Promise.resolve('/tmp/short_1_publish_pack.txt');
     }
+    if (cmd === 'publish_disconnect_platform') {
+      return Promise.resolve({
+        youtubeConnected: false,
+        tiktokConnected: false,
+        instagramConnected: true,
+      });
+    }
     return Promise.resolve([]);
   });
 
@@ -228,5 +235,16 @@ describe('PublishStudioView', () => {
     await flushPromises();
 
     expect(invokeMock).toHaveBeenCalledWith('publish_export_pack', { id: 'clip-export' });
+  });
+
+  it('disconnects a connected platform account and updates auth status', async () => {
+    const wrapper = await mountStudio([makeClip()]);
+
+    const disconnectBtn = wrapper.get('button[aria-label="Disconnect YouTube Shorts"]');
+    await disconnectBtn.trigger('click');
+    await flushPromises();
+
+    expect(invokeMock).toHaveBeenCalledWith('publish_disconnect_platform', { platform: 'youtube' });
+    expect(wrapper.find('button[aria-label="Disconnect YouTube Shorts"]').exists()).toBe(false);
   });
 });

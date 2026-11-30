@@ -129,6 +129,17 @@ export const usePublishStore = defineStore('publish', () => {
     }
   }
 
+  async function disconnectPlatform(platform: PlatformKind) {
+    connectingPlatform.value = platform;
+    try {
+      authStatus.value = await invoke<PlatformAuthStatus>('publish_disconnect_platform', {
+        platform,
+      });
+    } finally {
+      connectingPlatform.value = null;
+    }
+  }
+
   async function retryFailed(id: string) {
     busyItemIds.value = new Set([...busyItemIds.value, id]);
     try {
@@ -169,6 +180,7 @@ export const usePublishStore = defineStore('publish', () => {
     publishNow,
     regenerateMetadata,
     connectPlatform,
+    disconnectPlatform,
     retryFailed,
     resetFailedAll,
     exportPublishPack,
