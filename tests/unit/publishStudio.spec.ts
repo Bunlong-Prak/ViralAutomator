@@ -85,6 +85,10 @@ async function mountStudio(clips: PublishItem[]) {
         instagramConnected: true,
       });
     }
+    if (cmd === 'publish_queue_update') {
+      const target = clips.find(c => c.id === payload?.id) ?? clips[0];
+      return Promise.resolve(target);
+    }
     return Promise.resolve([]);
   });
 
@@ -246,5 +250,37 @@ describe('PublishStudioView', () => {
 
     expect(invokeMock).toHaveBeenCalledWith('publish_disconnect_platform', { platform: 'youtube' });
     expect(wrapper.find('button[aria-label="Disconnect YouTube Shorts"]').exists()).toBe(false);
+  });
+
+  it('shows live character counters and saves parsed hashtags from the editor modal', async () => {
+    const clip = makeClip({
+      id: 'clip-edit',
+      youtubeTitle: 'Short Title',
+      hookText: 'STOP SCROLLING',
+      hashtags: ['shorts', 'fyp'],
+    });
+
+    const wrapper = await mountStudio([clip]);
+
+    await wrapper.get('button[aria-label="Edit metadata and schedule for Short Title"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('#editor-hook-count').text()).toBe('14 / 45');
+    expect(wrapper.get('#editor-yt-title-count').text()).toBe('11 / 100');
+    expect((wrapper.get('#editor-hashtags').element as HTMLInputElement).value).toBe('#shorts #fyp');
+
+    await wrapper.get('#editor-hook').setValue('THIS HOOK IS INTENTIONALLY LONGER THAN FORTY FIVE CHARACTERS');
+    expect(wrapper.get('#editor-hook-count').text()).toContain('over recommended');
+
+    await wrapper.get('#editor-hashtags').setValue('#growth, ai #SHORTS #growth');
+    await wrapper.get('dialog form').trigger('submit');
+    await flushPromises();
+
+    expect(invokeMock).toHaveBeenCalledWith('publish_queue_update', expect.objectContaining({
+      id: 'clip-edit',
+      patch: expect.objectContaining({
+        hashtags: ['growth', 'ai', 'SHORTS'],
+      }),
+    }));
   });
 });

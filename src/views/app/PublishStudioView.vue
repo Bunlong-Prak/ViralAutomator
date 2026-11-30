@@ -489,28 +489,52 @@
 
           <!-- 3-Second Viral Hook -->
           <div class="flex flex-col gap-1">
-            <label for="editor-hook" class="text-sm font-semibold">
-              {{ t('studio.editor.hookLabel') }}
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="editor-hook" class="text-sm font-semibold">
+                {{ t('studio.editor.hookLabel') }}
+              </label>
+              <span
+                id="editor-hook-count"
+                aria-live="off"
+                class="text-xs tabular-nums"
+                :class="counterClass(draft.hookText.length, PUBLISH_FIELD_LIMITS.hookText)"
+              >
+                {{ formatCounterText(draft.hookText.length, PUBLISH_FIELD_LIMITS.hookText) }}
+              </span>
+            </div>
             <input
               id="editor-hook"
               v-model="draft.hookText"
+              name="hook-text"
               type="text"
               autofocus
+              aria-describedby="editor-hook-count"
               class="input input-bordered w-full"
             />
           </div>
 
           <!-- YouTube Shorts -->
           <div class="flex flex-col gap-1">
-            <label for="editor-yt-title" class="text-sm font-semibold">
-              {{ t('studio.editor.youtubeTitle') }}
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="editor-yt-title" class="text-sm font-semibold">
+                {{ t('studio.editor.youtubeTitle') }}
+              </label>
+              <span
+                id="editor-yt-title-count"
+                aria-live="off"
+                class="text-xs tabular-nums"
+                :class="counterClass(draft.youtubeTitle.length, PUBLISH_FIELD_LIMITS.youtubeTitle)"
+              >
+                {{ formatCounterText(draft.youtubeTitle.length, PUBLISH_FIELD_LIMITS.youtubeTitle) }}
+              </span>
+            </div>
             <input
               id="editor-yt-title"
               v-model="draft.youtubeTitle"
+              name="youtube-title"
               type="text"
-              maxlength="100"
+              :maxlength="PUBLISH_FIELD_LIMITS.youtubeTitle"
+              aria-describedby="editor-yt-title-count"
               class="input input-bordered w-full"
             />
           </div>
@@ -522,6 +546,7 @@
             <textarea
               id="editor-yt-desc"
               v-model="draft.youtubeDescription"
+              name="youtube-description"
               rows="3"
               class="textarea textarea-bordered w-full"
             />
@@ -529,27 +554,75 @@
 
           <!-- TikTok Caption -->
           <div class="flex flex-col gap-1">
-            <label for="editor-tt-caption" class="text-sm font-semibold">
-              {{ t('studio.editor.tiktokCaption') }}
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="editor-tt-caption" class="text-sm font-semibold">
+                {{ t('studio.editor.tiktokCaption') }}
+              </label>
+              <span
+                id="editor-tt-caption-count"
+                aria-live="off"
+                class="text-xs tabular-nums"
+                :class="counterClass(draft.tiktokCaption.length, PUBLISH_FIELD_LIMITS.tiktokCaption)"
+              >
+                {{ formatCounterText(draft.tiktokCaption.length, PUBLISH_FIELD_LIMITS.tiktokCaption) }}
+              </span>
+            </div>
             <textarea
               id="editor-tt-caption"
               v-model="draft.tiktokCaption"
+              name="tiktok-caption"
               rows="2"
+              :maxlength="PUBLISH_FIELD_LIMITS.tiktokCaption"
+              aria-describedby="editor-tt-caption-count"
               class="textarea textarea-bordered w-full"
             />
           </div>
 
           <!-- Instagram Reels Caption -->
           <div class="flex flex-col gap-1">
-            <label for="editor-ig-caption" class="text-sm font-semibold">
-              {{ t('studio.editor.instagramCaption') }}
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="editor-ig-caption" class="text-sm font-semibold">
+                {{ t('studio.editor.instagramCaption') }}
+              </label>
+              <span
+                id="editor-ig-caption-count"
+                aria-live="off"
+                class="text-xs tabular-nums"
+                :class="counterClass(draft.instagramCaption.length, PUBLISH_FIELD_LIMITS.instagramCaption)"
+              >
+                {{ formatCounterText(draft.instagramCaption.length, PUBLISH_FIELD_LIMITS.instagramCaption) }}
+              </span>
+            </div>
             <textarea
               id="editor-ig-caption"
               v-model="draft.instagramCaption"
+              name="instagram-caption"
               rows="3"
+              :maxlength="PUBLISH_FIELD_LIMITS.instagramCaption"
+              aria-describedby="editor-ig-caption-count"
               class="textarea textarea-bordered w-full"
+            />
+          </div>
+
+          <!-- Shared Hashtags -->
+          <div class="flex flex-col gap-1">
+            <label for="editor-hashtags" class="text-sm font-semibold">
+              {{ t('studio.editor.hashtags') }}
+            </label>
+            <span id="editor-hashtags-hint" class="text-xs opacity-70">
+              {{ t('studio.editor.hashtagsHint') }}
+            </span>
+            <input
+              id="editor-hashtags"
+              v-model="draft.hashtagsInput"
+              name="hashtags"
+              type="text"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="editor-hashtags-hint"
+              :placeholder="t('studio.editor.hashtagsPlaceholder')"
+              class="input input-bordered w-full"
             />
           </div>
 
@@ -614,6 +687,12 @@ import { useSettingsStore } from '../../stores/settings.ts';
 import { useToastStore } from '../../stores/toast.ts';
 import { useDialog } from '../../composables/useDialog.ts';
 import { useOpener } from '../../composables/useOpener.ts';
+import {
+  formatHashtagsInput,
+  getCounterTone,
+  parseHashtagsInput,
+  PUBLISH_FIELD_LIMITS,
+} from '../../helpers/publishFormat.ts';
 import type { PlatformKind, PublishItem, PublishStatus } from '../../tauri/types/publish.ts';
 
 type StatusFilter = 'all' | 'ready' | 'scheduled' | 'posted' | 'failed';
@@ -657,6 +736,7 @@ const draft = reactive({
   youtubeDescription: '',
   tiktokCaption: '',
   instagramCaption: '',
+  hashtagsInput: '',
   scheduledLocal: '',
   youtubeEnabled: true,
   tiktokEnabled: true,
@@ -900,6 +980,20 @@ async function removeClip(id: string) {
   await publishStore.removeItem(id);
 }
 
+function counterClass(length: number, limit: number): string {
+  const tone = getCounterTone(length, limit);
+  if (tone === 'over') return 'text-error font-semibold';
+  if (tone === 'near') return 'text-warning font-medium';
+  return 'opacity-65';
+}
+
+function formatCounterText(length: number, limit: number): string {
+  if (length > limit) {
+    return t('studio.editor.charCountOver', { current: length, max: limit });
+  }
+  return t('studio.editor.charCount', { current: length, max: limit });
+}
+
 function openEditor(item: PublishItem) {
   editingItem.value = item;
   draft.hookText = item.hookText;
@@ -907,15 +1001,16 @@ function openEditor(item: PublishItem) {
   draft.youtubeDescription = item.youtubeDescription;
   draft.tiktokCaption = item.tiktokCaption;
   draft.instagramCaption = item.instagramCaption;
+  draft.hashtagsInput = formatHashtagsInput(item.hashtags);
   draft.scheduledLocal = epochToLocalInput(item.scheduledAt);
   draft.youtubeEnabled = item.youtube.enabled;
   draft.tiktokEnabled = item.tiktok.enabled;
   draft.instagramEnabled = item.instagram.enabled;
-  editorDialogRef.value?.showModal();
+  editorDialogRef.value?.showModal?.();
 }
 
 function closeEditor() {
-  editorDialogRef.value?.close();
+  editorDialogRef.value?.close?.();
 }
 
 function onDialogClose() {
@@ -936,6 +1031,7 @@ async function saveEditor() {
     youtubeDescription: draft.youtubeDescription,
     tiktokCaption: draft.tiktokCaption,
     instagramCaption: draft.instagramCaption,
+    hashtags: parseHashtagsInput(draft.hashtagsInput),
     scheduledAt,
     youtubeEnabled: draft.youtubeEnabled,
     tiktokEnabled: draft.tiktokEnabled,
@@ -955,6 +1051,7 @@ async function regenerateWithAi() {
     draft.youtubeDescription = updated.youtubeDescription;
     draft.tiktokCaption = updated.tiktokCaption;
     draft.instagramCaption = updated.instagramCaption;
+    draft.hashtagsInput = formatHashtagsInput(updated.hashtags);
     toastStore.showToast(t('studio.toasts.regenerated'), { style: 'success' });
   } catch (err) {
     toastStore.showToast(String(err), { style: 'error' });

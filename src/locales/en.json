@@ -1077,6 +1077,11 @@
       "youtubeDescription": "YouTube Shorts description",
       "tiktokCaption": "TikTok caption & hashtags",
       "instagramCaption": "Instagram Reels caption & hashtags",
+      "hashtags": "Hashtags",
+      "hashtagsHint": "Separate tags with spaces or commas (used in publish packs and metadata).",
+      "hashtagsPlaceholder": "#shorts #fyp #reels #viral",
+      "charCount": "{current} / {max}",
+      "charCountOver": "{current} / {max} (over recommended)",
       "scheduleAt": "Drip schedule time (optional)",
       "clearSchedule": "Clear",
       "cancel": "Cancel"
